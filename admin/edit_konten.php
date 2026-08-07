@@ -1,16 +1,7 @@
 <?php
 session_start();
-
-// Detail Akses Database MySQL
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db   = "db_desa_sehat";
-
-$koneksi = mysqli_connect($host, $user, $pass, $db);
-if (!$koneksi) {
-    die("Gagal terhubung ke database: " . mysqli_connect_error());
-}
+// Memanggil koneksi pusat dari folder utama (root)
+include "../koneksi.php";
 
 // Proteksi halaman admin - wajib login
 if (!isset($_SESSION['admin_logged'])) {
@@ -34,9 +25,7 @@ mysqli_query($koneksi, "INSERT IGNORE INTO pengaturan_website (kunci_pengaturan,
 
 $notif = "";
 
-/* ========================================================
-   PROSES 1: SIMPAN PERUBAHAN BANNER & UPLOAD VIDEO LANGSUNG
-   ======================================================== */
+/* PROSES 1: SIMPAN PERUBAHAN BANNER & UPLOAD VIDEO */
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_hero_settings'])) {
     $judul = mysqli_real_escape_string($koneksi, $_POST['hero_judul']);
     $deskripsi = mysqli_real_escape_string($koneksi, $_POST['hero_deskripsi']);
@@ -44,45 +33,34 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_hero_settings']))
     mysqli_query($koneksi, "UPDATE pengaturan_website SET nilai_pengaturan='$judul' WHERE kunci_pengaturan='hero_judul'");
     mysqli_query($koneksi, "UPDATE pengaturan_website SET nilai_pengaturan='$deskripsi' WHERE kunci_pengaturan='hero_deskripsi'");
 
-    // LOGIKA UPLOAD FILE VIDEO LANGSUNG DARI LAPTOP
     if (isset($_FILES['file_video_upload']) && $_FILES['file_video_upload']['error'] == 0) {
         $fileName = $_FILES['file_video_upload']['name'];
         $fileTmpName = $_FILES['file_video_upload']['tmp_name'];
-        
-        // Mengambil ekstensi file
         $fileExt = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         
-        // Validasi apakah benar-benar file video MP4
         if ($fileExt === 'mp4') {
-            // Membuat folder target jika belum ada di laptop
             $targetDir = "../assets/videos/";
-            if (!is_dir($targetDir)) {
-                mkdir($targetDir, 0755, true);
-            }
+            if (!is_dir($targetDir)) { mkdir($targetDir, 0755, true); }
             
-            // Mengunci nama file hasil upload agar seragam
             $newFileName = "profil_desa_upload." . $fileExt;
             $targetFilePath = $targetDir . $newFileName;
             $dbFilePath = "assets/videos/" . $newFileName;
 
-            // Proses pemindahan file dari temporary laptop ke folder proyek
             if (move_uploaded_file($fileTmpName, $targetFilePath)) {
                 mysqli_query($koneksi, "UPDATE pengaturan_website SET nilai_pengaturan='$dbFilePath' WHERE kunci_pengaturan='video_beranda'");
-                $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>✅ Berhasil! Video berhasil di-upload langsung dari laptop dan banner beranda diperbarui.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+                $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>✅ Berhasil! Video berhasil di-upload dan banner beranda diperbarui.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
             } else {
-                $notif = "<div class='alert alert-danger rounded-4'>❌ Gagal memindahkan file ke folder proyek. Periksa izin folder.</div>";
+                $notif = "<div class='alert alert-danger rounded-4'>❌ Gagal memindahkan file.</div>";
             }
         } else {
-            $notif = "<div class='alert alert-danger rounded-4'>❌ Format file salah! Wajib memilih file video berformat .mp4</div>";
+            $notif = "<div class='alert alert-danger rounded-4'>❌ Format file salah! Wajib .mp4</div>";
         }
     } else {
-        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>✅ Komponen teks beranda berhasil disimpan (tidak ada file video baru yang di-upload).<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>✅ Komponen teks beranda berhasil disimpan.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
     }
 }
 
-/* ========================================================
-   PROSES 2: TAMBAH ARTIKEL EDUKASI BARU
-   ======================================================= */
+/* PROSES 2: TAMBAH ARTIKEL EDUKASI BARU */
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_article'])) {
     $judul_art = mysqli_real_escape_string($koneksi, $_POST['judul']);
     $isi_art = mysqli_real_escape_string($koneksi, $_POST['isi']);
@@ -90,13 +68,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_article'])) {
 
     $insert = mysqli_query($koneksi, "INSERT INTO konten_edukasi (judul, isi, kategori) VALUES ('$judul_art', '$isi_art', '$kat_art')");
     if ($insert) {
-        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>🎉 Artikel Baru Berhasil Diterbitkan ke Beranda!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>🎉 Artikel Baru Berhasil Diterbitkan!<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
     }
 }
 
-/* ========================================================
-   PROSES 3: EDIT ARTIKEL EDUKASI YANG SUDAH ADA
-   ======================================================== */
+/* PROSES 3: EDIT ARTIKEL */
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_article'])) {
     $id_art = $_POST['id'];
     $judul_art = mysqli_real_escape_string($koneksi, $_POST['judul']);
@@ -105,18 +81,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_article'])) {
 
     $update = mysqli_query($koneksi, "UPDATE konten_edukasi SET judul='$judul_art', isi='$isi_art', kategori='$kat_art' WHERE id='$id_art'");
     if ($update) {
-        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>✏️ Artikel Berhasil Diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4' role='alert'>✏️ Artikel Berhasil Diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
     }
 }
 
-/* ========================================================
-   PROSES 4: HAPUS ARTIKEL EDUKASI
-   ======================================================== */
+/* PROSES 4: HAPUS ARTIKEL */
 if (isset($_GET['delete_id'])) {
     $id_hapus = mysqli_real_escape_string($koneksi, $_GET['delete_id']);
     $delete = mysqli_query($koneksi, "DELETE FROM konten_edukasi WHERE id='$id_hapus'");
     if ($delete) {
-        $notif = "<div class='alert alert-warning alert-dismissible fade show rounded-4' role='alert'>🗑️ Artikel Berhasil Dihapus dari Beranda.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+        $notif = "<div class='alert alert-warning alert-dismissible fade show rounded-4' role='alert'>🗑️ Artikel Berhasil Dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
     }
 }
 
@@ -124,9 +98,9 @@ if (isset($_GET['delete_id'])) {
 $res_judul = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan='hero_judul'"));
 $res_deskripsi = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan='hero_deskripsi'"));
 $res_video = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan='video_beranda'"));
-
 $query_konten = mysqli_query($koneksi, "SELECT * FROM konten_edukasi ORDER BY id DESC");
 ?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>

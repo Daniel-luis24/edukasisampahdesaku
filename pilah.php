@@ -1,14 +1,6 @@
 <?php
-// Hubungkan ke database MySQL
-$host = "localhost"; 
-$user = "root"; 
-$pass = ""; 
-$db   = "db_desa_sehat";
-
-$koneksi = mysqli_connect($host, $user, $pass, $db);
-if (!$koneksi) {
-    die("Gagal terhubung ke database: " . mysqli_connect_error());
-}
+// Memanggil file koneksi pusat
+include "koneksi.php";
 
 $notif = "";
 // PROSES WARGA MENGIRIMKAN FORM PENGAJUAN FASILITAS
@@ -24,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['kirim_laporan'])) {
     }
 }
 
-// BATCH LOAD: Ambil semua pengaturan teks stunting sekaligus termasuk indikator data persentase baru
+// BATCH LOAD: Ambil semua pengaturan teks stunting sekaligus
 $keys_pengaturan = ['hero_judul_stunting', 'hero_desk_stunting', 'stunting_total_balita', 'stunting_persen_normal', 'stunting_persen_stunting'];
 $quoted_keys = "'" . implode("','", $keys_pengaturan) . "'";
 $query_settings = mysqli_query($koneksi, "SELECT kunci_pengaturan, nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan IN ($quoted_keys)");
@@ -37,7 +29,6 @@ while ($row_setting = mysqli_fetch_assoc($query_settings)) {
 $banner_judul = isset($settings['hero_judul_stunting']) ? $settings['hero_judul_stunting'] : 'Pojok Kesehatan & Stunting';
 $banner_desk = isset($settings['hero_desk_stunting']) ? $settings['hero_desk_stunting'] : 'Pemberian Nutrisi Seimbang demi Tumbuh Kembang Optimal Generasi Desa';
 
-// Destrukturisasi variabel data persentase indikator baru
 $val_total_balita = isset($settings['stunting_total_balita']) ? $settings['stunting_total_balita'] : '0';
 $val_persen_normal = isset($settings['stunting_persen_normal']) ? $settings['stunting_persen_normal'] : '0%';
 $val_persen_stunting = isset($settings['stunting_persen_stunting']) ? $settings['stunting_persen_stunting'] : '0%';
@@ -49,11 +40,13 @@ $total_videos_count = mysqli_num_rows($get_all_videos);
 // AMBIL DAFTAR KONTEN KHUSUS KATEGORI KESEHATAN / STUNTING
 $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_pdf, foto1, foto2, foto3, terakhir_diperbarui FROM konten_edukasi WHERE kategori='Kesehatan' AND jenis_konten='sorotan' ORDER BY id DESC");
 ?>
+
+
 <!DOCTYPE html>
 <html lang="id" style="scroll-behavior: smooth;">
 <head>
   <meta charset="UTF-8" />
-  <title>Edukasi Gizi & Stunting - Edukasi Sampah </title>
+  <title>Edukasi Gizi & Stunting - Edukasi Sampah</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -114,8 +107,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
          background-color: var(--primary-color);
          transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
      }
-     .nav-link:hover::after,
-     .nav-link.active-page::after {
+     .nav-link:hover::after, .nav-link.active-page::after {
          width: calc(100% - 24px);
      }
      .nav-link:hover, .nav-link.active-page {
@@ -269,7 +261,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
   </style>
 </head>
 <body>
-
+ 
   <!-- FIXED NAVBAR 100% SINKRON INDEX.PHP -->
   <nav class="navbar navbar-expand-lg custom-navbar fixed-top py-3">
     <div class="container">
@@ -300,25 +292,28 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
               <i class="bi bi-heart-pulse"></i> Pilah Sampah
             </a>
           </li>
-
+          <li class="nav-item">
+            <a href="myfamily.php" class="nav-link fw-semibold d-flex align-items-center gap-2">
+              <i class="bi bi-people"></i> MYfamily
+            </a>
+          </li>
         </ul>
-
       </div>
     </div>
   </nav>
-
+ 
   <div class="container"><?php echo $notif; ?></div>
-
+ 
   <!-- MAIN CASE STUDY CANVAS CONTAINER -->
   <main class="case-study-container">
       
       <!-- Bagian Header Atas -->
       <header data-aos="fade-up" data-aos-duration="800">
-         <h1 class="case-study-hero-title"><?php echo htmlspecialchars($banner_judul); ?></h1>
-         <p class="case-study-hero-desc"><?php echo htmlspecialchars($banner_desk); ?></p>
+          <h1 class="case-study-hero-title"><?php echo htmlspecialchars($banner_judul); ?></h1>
+          <p class="case-study-hero-desc"><?php echo htmlspecialchars($banner_desk); ?></p>
       </header>
-
-      <!-- Gambar / Video Hero Besar Utuh -->
+ 
+      <!-- Carousel Banner (Mendukung YouTube Embed, Video Lokal, atau Gambar) -->
       <div class="portfolio-canvas-media" data-aos="fade-up" data-aos-duration="900">
          <div id="videoCarouselHero" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="6000">
            <div class="carousel-inner">
@@ -328,21 +323,30 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
                 while($vitem = mysqli_fetch_assoc($get_all_videos)): 
                     $media_path = $vitem['video_banner']; 
                     $keterangan_materi = isset($vitem['keterangan']) ? $vitem['keterangan'] : '';
-                    $ext = strtolower(pathinfo($media_path, PATHINFO_EXTENSION));
-                    $is_file_video = in_array($ext, ['mp4', 'webm', 'ogg']);
+                    $is_youtube = (strpos($media_path, 'youtube.com/embed') !== false || strpos($media_path, 'youtu.be') !== false);
              ?>
              <div class="carousel-item <?php echo ($active_idx === 0) ? 'active' : ''; ?>">
-             <?php if ($is_file_video): ?>
-                <video autoplay muted playsinline loop class="w-100"><source src="<?php echo htmlspecialchars($media_path); ?>" type="video/mp4"></video>
-             <?php else: ?>
-                <img src="<?php echo htmlspecialchars($media_path); ?>" class="w-100" alt="Main Cover Media">
-             <?php endif; ?>
-
-             <?php if(!empty($keterangan_materi)): ?>
-                <div class="p-3 bg-white text-dark border-top shadow-sm text-center fw-medium small">
-                   <i class="bi bi-info-circle-fill text-success me-1"></i> <?php echo htmlspecialchars($keterangan_materi); ?>
+              <?php if ($is_youtube): ?>
+                <div class="ratio ratio-169" style="min-height: 400px;">
+                    <iframe src="<?php echo htmlspecialchars($media_path); ?>?autoplay=1&mute=1&loop=1&controls=1" class="w-100 h-100 border-0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
                 </div>
-             <?php endif; ?>
+              <?php else: ?>
+                <?php 
+                   $ext = strtolower(pathinfo($media_path, PATHINFO_EXTENSION));
+                   $is_file_video = in_array($ext, ['mp4', 'webm', 'ogg']);
+                ?>
+                <?php if ($is_file_video): ?>
+                    <video autoplay muted playsinline loop class="w-100"><source src="<?php echo htmlspecialchars($media_path); ?>" type="video/mp4"></video>
+                <?php else: ?>
+                    <img src="<?php echo htmlspecialchars($media_path); ?>" class="w-100" alt="Main Cover Media">
+                <?php endif; ?>
+              <?php endif; ?>
+
+              <?php if(!empty($keterangan_materi)): ?>
+                <div class="p-3 bg-white text-dark border-top shadow-sm text-center fw-medium small">
+                    <i class="bi bi-info-circle-fill text-success me-1"></i> <?php echo htmlspecialchars($keterangan_materi); ?>
+                </div>
+              <?php endif; ?>
              </div>
              <?php 
                 $active_idx++;
@@ -351,14 +355,14 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
              ?>
              <div class="carousel-item active">
                 <div class="d-flex align-items-center justify-content-center text-muted" style="background:#f3f4f6; width:100%; height:380px; border-radius: 28px;">
-                   <span>📸 Belum ada berkas media banner terpasang.</span>
+                     <span>📸 Belum ada berkas media banner terpasang.</span>
                 </div>
              </div>
              <?php endif; ?>
            </div>
          </div>
       </div>
-
+ 
       <!-- SEKSI METRICS PERSENTASE STATISTIK -->
       <section class="row py-5 text-start g-4 my-2 border-bottom" style="border-color: #E5E7EB !important;" data-aos="fade-up" data-aos-duration="1000">
           <div class="col-4">
@@ -374,16 +378,16 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
               <div class="metrics-display-label">Persentase Kasus Stunting</div>
           </div>
       </section>
-
+ 
       <!-- ARTIKEL KONTEN DUA KOLOM -->
       <div id="materi-split-canvas">
          <?php 
          if (mysqli_num_rows($query_edukasi) > 0): 
-             $art_idx = 0;
+             $art_idx = 0; 
              while($row = mysqli_fetch_assoc($query_edukasi)): 
                  $row_layout_class = ($art_idx % 2 == 0) ? "" : " flex-md-row-reverse";
          ?>
-             <section class="row mt-5 pt-3 mb-5 pb-5 border-bottom<?php echo $row_layout_class; ?>" style="border-color: #E5E7EB !important;">
+              <section class="row mt-5 pt-3 mb-5 pb-5 border-bottom<?php echo $row_layout_class; ?>" style="border-color: #E5E7EB !important;">
                 
                 <!-- COLUMN KIRI: METADATA PANEL -->
                 <div class="col-12 col-md-4 text-start portfolio-text-side" data-aos="fade-up" data-aos-duration="800">
@@ -398,68 +402,69 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
 
                    <?php if(!empty($row['file_pdf'])): ?>
                       <div class="mt-2">
-                         <a href="<?php echo htmlspecialchars($row['file_pdf']); ?>" target="_blank" class="btn-clean-download">
-                            <i class="bi bi-file-earmark-arrow-down"></i> Download PDF
-                         </a>
+                          <a href="<?php echo htmlspecialchars($row['file_pdf']); ?>" target="_blank" class="btn-clean-download">
+                             <i class="bi bi-file-earmark-arrow-down"></i> Download PDF
+                          </a>
                       </div>
                    <?php endif; ?>
                 </div>
-
+ 
                 <!-- COLUMN KANAN: SEKSI TENTANG MATERI -->
                 <div class="col-12 col-md-8 portfolio-media-side" data-aos="fade-up" data-aos-duration="800">
                    
                    <!-- SEKSI 1: Challenge -->
                    <div class="mb-5">
-                      <h2 class="article-content-title">Challenge</h2>
+                      <h2 class="article-content-title"><?php echo nl2br(htmlspecialchars($row['judul'])); ?></h2>
                       <div class="article-content-body">
-                         <?php echo nl2br(htmlspecialchars($row['isi'])); ?>
+                          <?php echo nl2br(htmlspecialchars($row['isi'])); ?>
                       </div>
+                      
                       <?php if(!empty($row['foto1'])): ?>
                          <div class="split-image-container my-4" onclick="bukaFullGambar('<?php echo htmlspecialchars($row['foto1']); ?>')">
                             <img src="<?php echo htmlspecialchars($row['foto1']); ?>" alt="Dokumentasi Visual Utama">
                          </div>
                       <?php endif; ?>
                    </div>
-
+ 
                    <!-- SEKSI 2: Results -->
                    <?php if(!empty($row['foto2'])): ?>
                       <div class="mb-5 pt-3">
                          <h2 class="article-content-title">Results & Implementation</h2>
                          <div class="article-content-body">
-                            Berikut merupakan visualisasi nyata hasil rancangan program pencegahan stunting dan posyandu tumbuh kembang anak terpasang di kelurahan desa sehat digital.
+                             Berikut merupakan visualisasi nyata hasil rancangan program pencegahan stunting dan posyandu tumbuh kembang anak terpasang di kelurahan desa sehat digital.
                          </div>
                          <div class="split-image-container my-4" onclick="bukaFullGambar('<?php echo htmlspecialchars($row['foto2']); ?>')">
                             <img src="<?php echo htmlspecialchars($row['foto2']); ?>" alt="Visual Dokumentasi Kedua">
                          </div>
                       </div>
                    <?php endif; ?>
-
+ 
                    <!-- SEKSI 3: Social Impact -->
                    <?php if(!empty($row['foto3'])): ?>
                       <div class="mb-4 pt-2">
                          <h2 class="article-content-title">Social Impact & Outcome</h2>
                          <div class="article-content-body">
-                            Dokumentasi tambahan mengenai antusiasme respons ibu dan balita kelurahan dalam menyukseskan program gerakan pemenuhan gizi gizi seimbang.
+                             Dokumentasi tambahan mengenai antusiasme respons ibu dan balita kelurahan dalam menyukseskan program gerakan pemenuhan gizi gizi seimbang.
                          </div>
                          <div class="split-image-container my-4" onclick="bukaFullGambar('<?php echo htmlspecialchars($row['foto3']); ?>')">
                             <img src="<?php echo htmlspecialchars($row['foto3']); ?>" alt="Visual Dokumentasi Ketiga">
                          </div>
                       </div>
                    <?php endif; ?>
-
+ 
                 </div>
-            </section>
+              </section>
          <?php 
              $art_idx++;
              endwhile; 
          else: 
          ?>
-             <div class="text-center text-muted py-5 bg-white border rounded-4 p-4 mt-5">📭 Belum ada materi penyuluhan stunting yang di-input dari panel admin.</div>
+              <div class="text-center text-muted py-5 bg-white border rounded-4 p-4 mt-5">📭 Belum ada materi penyuluhan stunting yang di-input dari panel admin.</div>
          <?php endif; ?>
       </div>
-
+ 
   </main>
-
+ 
   <!-- LIGHTBOX IMAGE POPUP PREVIEW -->
   <div class="modal fade" id="lightboxGambarModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -471,13 +476,13 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
       </div>
     </div>
   </div>
-
+ 
   <footer class="clean-footer">
     <div class="container text-center">
-       <p class="mb-0">&copy; 2026 Kelompok KKN Informatika. Seluruh Konten Terintegrasi Otomatis.</p>
+        <p class="mb-0">&copy; 2026 Kelompok KKN Informatika. Seluruh Konten Terintegrasi Otomatis.</p>
     </div>
   </footer>
-
+ 
   <!-- MODAL FORM PENGAJUAN ONLINE -->
   <div class="modal fade" id="formFasilitasModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -495,7 +500,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
       </div>
     </div>
   </div>
-
+ 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://unpkg.com/aos@next/dist/aos.js"></script>
   <script>
@@ -504,7 +509,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
       duration: 700,
       easing: 'ease-out-cubic'
     });
-
+ 
     window.addEventListener('scroll', function() {
       const navbar = document.querySelector('.custom-navbar');
       if (window.scrollY > 40) {
@@ -513,7 +518,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
         navbar.classList.remove('scrolled');
       }
     });
-
+ 
     function bukaFullGambar(src) {
       const modal = new bootstrap.Modal(document.getElementById('lightboxGambarModal'));
       document.getElementById('imgPopupFull').src = src;

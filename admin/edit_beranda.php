@@ -1,16 +1,15 @@
 <?php
 session_start();
-$host = "localhost"; $user = "root";
-$pass = ""; $db = "db_desa_sehat";
-$koneksi = mysqli_connect($host, $user, $pass, $db);
- 
+// Memanggil koneksi pusat dari folder utama (root)
+include "../koneksi.php";
+
 if (!isset($_SESSION['admin_logged'])) { 
     header('Location: login.php'); 
     exit; 
 }
- 
+
 $notif = "";
- 
+
 // 1. PROSES HAPUS HISTORI LOG
 if (isset($_GET['delete_histori'])) {
     $id_hapus = intval($_GET['delete_histori']);
@@ -20,7 +19,7 @@ if (isset($_GET['delete_histori'])) {
         exit;
     }
 }
- 
+
 // 2. PROSES HAPUS KONTEN UTAMA
 if (isset($_GET['delete_konten'])) {
     $id_konten = intval($_GET['delete_konten']);
@@ -44,7 +43,7 @@ if (isset($_GET['delete_konten'])) {
         }
     }
 }
- 
+
 if (isset($_GET['status'])) {
     if ($_GET['status'] == 'deleted') {
         $notif = "<div class='alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-4 fw-bold' role='alert'>🗑️ Sukses! Data riwayat log berhasil dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
@@ -52,7 +51,7 @@ if (isset($_GET['status'])) {
         $notif = "<div class='alert alert-warning alert-dismissible fade show border-0 shadow-sm rounded-4 fw-bold' role='alert'>🗑️ Sukses! Konten berhasil dihapus secara permanen dari website.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
     }
 }
- 
+
 // 3. PROSES SUBMIT FORM (POST)
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     
@@ -68,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     
     if (isset($_POST['simpan_konfigurasi'])) {
         $perubahan = [];
-     
+        
         // 1. Update Teks Banner Hero Utama
         $judul = isset($_POST['hero_judul']) ? mysqli_real_escape_string($koneksi, $_POST['hero_judul']) : '';
         $deskripsi = isset($_POST['hero_deskripsi']) ? mysqli_real_escape_string($koneksi, $_POST['hero_deskripsi']) : '';
@@ -82,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if (!empty($judul) || !empty($deskripsi)) {
             $perubahan[] = "Memperbarui teks Banner Hero Utama";
         }
-     
+        
         // 2. Update Data Angka Statistik
         $stat_dusun = isset($_POST['stat_dusun']) ? mysqli_real_escape_string($koneksi, $_POST['stat_dusun']) : '';
         $stat_rw = isset($_POST['stat_rw']) ? mysqli_real_escape_string($koneksi, $_POST['stat_rw']) : '';
@@ -123,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         }
      
-        // 4. Update Side-Scroll Head & File Upload (Diperbarui untuk Cover + PDF terpisah)
+        // 4. Update Side-Scroll Head & File Upload
         $sidescroll_judul = isset($_POST['sidescroll_judul']) ? mysqli_real_escape_string($koneksi, $_POST['sidescroll_judul']) : '';
         $sidescroll_desk = isset($_POST['sidescroll_desk']) ? mysqli_real_escape_string($koneksi, $_POST['sidescroll_desk']) : '';
         
@@ -139,7 +138,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $path_pdf = "";
         $has_upload = false;
 
-        // Upload Cover Gambar Sampul
         if (isset($_FILES['sidescroll_cover']) && $_FILES['sidescroll_cover']['error'] == 0) {
             $cName = $_FILES['sidescroll_cover']['name'];
             $cExt = strtolower(pathinfo($cName, PATHINFO_EXTENSION));
@@ -153,7 +151,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         }
 
-        // Upload File Berkas PDF
         if (isset($_FILES['sidescroll_pdf']) && $_FILES['sidescroll_pdf']['error'] == 0) {
             $pName = $_FILES['sidescroll_pdf']['name'];
             $pExt = strtolower(pathinfo($pName, PATHINFO_EXTENSION));
@@ -171,7 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             mysqli_query($koneksi, "INSERT INTO konten_edukasi (judul, isi, kategori, jenis_konten, foto1, file_pdf, terakhir_diperbarui) VALUES ('$sidescroll_file_title', '$sidescroll_file_desc', 'Umum', 'sidescroll', '$path_cover', '$path_pdf', NOW())");
             $perubahan[] = "Menambahkan artikel/dokumen baru ke Side-Scroll: " . $sidescroll_file_title;
         }
-
+     
         // 5. Update Footer
         $footer_cta = isset($_POST['footer_cta']) ? mysqli_real_escape_string($koneksi, $_POST['footer_cta']) : '';
         $footer_button = isset($_POST['footer_button']) ? mysqli_real_escape_string($koneksi, $_POST['footer_button']) : '';
@@ -181,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         mysqli_query($koneksi, "INSERT INTO pengaturan_website (kunci_pengaturan, nilai_pengaturan) VALUES ('footer_button', '$footer_button') ON DUPLICATE KEY UPDATE nilai_pengaturan='$footer_button'");
         mysqli_query($koneksi, "INSERT INTO pengaturan_website (kunci_pengaturan, nilai_pengaturan) VALUES ('footer_creator', '$footer_creator') ON DUPLICATE KEY UPDATE nilai_pengaturan='$footer_creator'");
         $perubahan[] = "Memperbarui Teks Komponen Footer";
-
+     
         // 6. Upload Hero Media
         if (isset($_FILES['file_video_upload']) && $_FILES['file_video_upload']['error'] == 0) {
             $fileName = $_FILES['file_video_upload']['name'];
@@ -205,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $notif = "<div class='alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-4 fw-bold' role='alert'>🎉 Sukses! Perubahan berhasil disimpan.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
     }
 }
- 
+
 // AMBIL DATA AKTIF
 $res_judul = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan='hero_judul'"));
 $res_deskripsi = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan='hero_deskripsi'"));
@@ -241,45 +238,53 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Edit Beranda & Statistik - Panel Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css">
     <style>
         body { background-color: #f8fafc; font-family: 'Segoe UI', sans-serif; }
-        .sidebar { background: #0f172a; min-height: 100vh; color: white; padding-top: 20px; position: fixed; width: inherit; }
+        .sidebar { background: #0f172a; min-height: 100vh; color: white; padding-top: 20px; position: fixed; width: 260px; z-index: 1000; }
         .sidebar .nav-link { color: #94a3b8; padding: 12px 20px; font-weight: 600; border-radius: 8px; margin: 4px 15px; text-decoration: none; display: block; }
         .sidebar .nav-link:hover, .sidebar .nav-link.active { background: #1e293b; color: #22c55e; }
         .card-custom { border-radius: 16px; border: 1px solid #e2e8f0; }
-        .main-content { margin-left: 16.66667%; }
+        .main-content { margin-left: 260px; width: calc(100% - 260px); }
+        @media (max-width: 991.98px) {
+            .sidebar { position: relative; width: 100%; min-height: auto; }
+            .main-content { margin-left: 0; width: 100%; padding: 20px !important; }
+        }
     </style>
 </head>
 <body>
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-md-3 col-lg-2 px-0 sidebar shadow">
-            <div class="text-center mb-4"><h4 class="fw-bold text-success m-0">Edukasi Sampah  Admin</h4></div>
+<div class="container-fluid p-0">
+    <div class="row g-0">
+        <!-- SIDEBAR -->
+        <div class="col-lg-2 px-0 sidebar shadow">
+            <div class="text-center mb-4 px-3"><h4 class="fw-bold text-success m-0">Edukasi Sampah Admin</h4></div>
             <ul class="nav flex-column">
                 <li><a href="dashboard.php" class="nav-link">📋 Daftar Laporan</a></li>
                 <li><a href="edit_beranda.php" class="nav-link active">🎬 Edit Beranda</a></li>
                 <li><a href="edit_kegiatan.php" class="nav-link">📸 Kegiatan Desa</a></li>
                 <li><a href="edit_sampah.php" class="nav-link">🧹 Edukasi Sampah</a></li>
                 <li><a href="edit_stunting.php" class="nav-link">🩺 Edukasi Stunting</a></li>
+                <li><a href="edit_myfamily.php" class="nav-link">👥 Kelola MYfamily</a></li>
                 <li><hr class="dropdown-divider bg-secondary my-3 mx-3"></li>
                 <li><a href="logout.php" class="nav-link text-danger">Logout 🚪</a></li>
             </ul>
         </div>
           
-        <div class="col-md-9 col-lg-10 p-5 main-content">
-            <div class="d-flex justify-content-between align-items-center mb-4">
+        <!-- KONTEN UTAMA -->
+        <div class="col-lg-10 p-4 p-md-5 main-content">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
                 <div>
-                    <h2 class="fw-bold m-0 text-dark">Pengaturan Utama Beranda & Komponen</h2>
+                    <h2 class="fw-bold m-0 text-dark fs-3">Pengaturan Utama Beranda & Komponen</h2>
                     <p class="text-muted small m-0">Kendalikan visual banner hero, statistik, teks galeri berjalan, seksi slide scroll, dan footer utama.</p>
                 </div>
-                <a href="../index.php" target="_blank" class="btn btn-outline-primary btn-sm fw-bold rounded-pill px-3">Buka Beranda User🌐</a>
+                <a href="../index.php" target="_blank" class="btn btn-outline-primary btn-sm fw-bold rounded-pill px-3 py-2 align-self-start align-self-md-auto">Buka Beranda User 🌐</a>
             </div>
- 
+
             <?php echo $notif; ?>
- 
+
             <form action="edit_beranda.php" method="POST" enctype="multipart/form-data">
                 
                 <!-- SEKSI 1 -->
@@ -302,7 +307,7 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                         </div>
                     </div>
                 </div>
- 
+
                 <!-- SEKSI 2 -->
                 <div class="card p-4 shadow-sm bg-white card-custom mb-4">
                     <h5 class="fw-bold text-dark mb-3">📊 2. Manajemen Angka Statistik Kelurahan</h5>
@@ -326,7 +331,7 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                         </div>
                     </div>
                 </div>
- 
+
                 <!-- SEKSI 3 -->
                 <div class="card p-4 shadow-sm bg-white card-custom mb-4">
                     <h5 class="fw-bold text-dark mb-3">⚙️ 3. Judul & Deskripsi Seksi Galeri Berjalan (Marquee)</h5>
@@ -350,7 +355,7 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                             <input type="text" name="marquee_file_desc" class="form-control py-2" placeholder="Masukkan keterangan gambar...">
                         </div>
                     </div>
- 
+
                     <div class="mt-3">
                         <label class="form-label fw-bold text-dark small"><i class="bi bi-images me-1"></i> Daftar Media Marquee Aktif di Website:</label>
                         <ul class="list-group rounded-3 small">
@@ -359,14 +364,12 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                             if (mysqli_num_rows($q_list_mq) > 0):
                                 while($item_mq = mysqli_fetch_assoc($q_list_mq)):
                             ?>
-                                <li class="list-group-item d-flex justify-content-between align-items-center bg-white py-2">
+                                <li class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center bg-white py-2 gap-2">
                                     <div class="d-flex align-items-center gap-2">
                                         <img src="../<?php echo $item_mq['foto1']; ?>" class="rounded" style="width: 40px; height: 40px; object-fit: cover;">
-                                        <span class="fw-medium text-dark"><?php echo htmlspecialchars($item_mq['judul']); ?></span>
+                                        <span class="fw-medium text-dark text-break"><?php echo htmlspecialchars($item_mq['judul']); ?></span>
                                     </div>
-                                    <a href="edit_beranda.php?delete_konten=<?php echo $item_mq['id']; ?>" 
-                                       class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-semibold"
-                                       onclick="return confirm('Apakah Anda yakin ingin menghapus media ini dari Marquee?')">
+                                    <a href="edit_beranda.php?delete_konten=<?php echo $item_mq['id']; ?>" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-semibold align-self-start align-self-sm-auto" onclick="return confirm('Apakah Anda yakin ingin menghapus media ini dari Marquee?')">
                                         <i class="bi bi-trash3-fill me-1"></i> Hapus
                                     </a>
                                 </li>
@@ -379,8 +382,8 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                         </ul>
                     </div>
                 </div>
- 
-                <!-- SEKSI 4 (FORM UPLOAD DIPERBARUI: OPSI SAMPUL GAMBAR + BERKAS PDF) -->
+
+                <!-- SEKSI 4 -->
                 <div class="card p-4 shadow-sm bg-white card-custom mb-4">
                     <h5 class="fw-bold text-dark mb-3">📖 4. Judul & Deskripsi Seksi Slide Horizontal (Side-Scroll)</h5>
                     <hr class="mt-0 mb-4">
@@ -431,18 +434,16 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                             if (mysqli_num_rows($q_list_ss) > 0):
                                 while($item_ss = mysqli_fetch_assoc($q_list_ss)):
                             ?>
-                                <li class="list-group-item d-flex justify-content-between align-items-center bg-white py-2">
+                                <li class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center bg-white py-2 gap-2">
                                     <div class="d-flex align-items-center gap-2">
                                         <?php if (!empty($item_ss['foto1']) && file_exists("../" . $item_ss['foto1'])): ?>
                                             <img src="../<?php echo $item_ss['foto1']; ?>" class="rounded" style="width: 40px; height: 40px; object-fit: cover;">
                                         <?php else: ?>
                                             <span class="badge bg-danger rounded p-2"><i class="bi bi-file-earmark-pdf fs-6"></i> PDF</span>
                                         <?php endif; ?>
-                                        <span class="fw-medium text-dark"><?php echo htmlspecialchars($item_ss['judul']); ?></span>
+                                        <span class="fw-medium text-dark text-break"><?php echo htmlspecialchars($item_ss['judul']); ?></span>
                                     </div>
-                                    <a href="edit_beranda.php?delete_konten=<?php echo $item_ss['id']; ?>" 
-                                       class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-semibold"
-                                       onclick="return confirm('Apakah Anda yakin ingin menghapus artikel ini dari Side-Scroll?')">
+                                    <a href="edit_beranda.php?delete_konten=<?php echo $item_ss['id']; ?>" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-semibold align-self-start align-self-sm-auto" onclick="return confirm('Apakah Anda yakin ingin menghapus artikel ini dari Side-Scroll?')">
                                         <i class="bi bi-trash3-fill me-1"></i> Hapus
                                     </a>
                                 </li>
@@ -455,7 +456,7 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                         </ul>
                     </div>
                 </div>
- 
+
                 <!-- SEKSI 5 -->
                 <div class="card p-4 shadow-sm bg-white card-custom mb-4">
                     <h5 class="fw-bold text-dark mb-3">🗃️ 5. Manajemen Teks Komponen Footer Premium Dark</h5>
@@ -475,17 +476,19 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                         </div>
                     </div>
                 </div>
- 
+
                 <div class="d-grid gap-2 mb-5">
-                    <button type="submit" name="simpan_konfigurasi" class="btn btn-success fw-bold p-3 rounded-3 shadow-lg"><i class="bi bi-save-fill"></i> Simpan & Terapkan Seluruh Konfigurasi Halaman Depan</button>
+                    <button type="submit" name="simpan_konfigurasi" class="btn btn-success fw-bold p-3 rounded-3 shadow-lg">
+                        <i class="bi bi-save-fill"></i> Simpan & Terapkan Seluruh Konfigurasi Halaman Depan
+                    </button>
                 </div>
             </form>
- 
+
             <!-- LOG HISTORI -->
             <div class="card p-4 shadow-sm bg-white card-custom">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
                     <h5 class="fw-bold text-dark m-0"><i class="bi bi-clock-history text-success"></i> Log Riwayat Perubahan Aktivitas</h5>
-                    <span class="badge bg-secondary rounded-pill">Data Terpisah Dinamis</span>
+                    <span class="badge bg-secondary rounded-pill align-self-start align-self-sm-auto">Data Terpisah Dinamis</span>
                 </div>
                 <hr class="mt-0 mb-3">
                 
@@ -510,12 +513,14 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                                     <td class="fw-medium text-dark"><?php echo htmlspecialchars($row_h['aktivitas']); ?></td>
                                     <td class="text-secondary"><?php echo date('d M Y, H:i', strtotime($row_h['waktu'])); ?> WIB</td>
                                     <td class="text-center">
-                                        <button class="btn btn-sm btn-outline-warning rounded-3 px-2.5 py-1 me-1" data-bs-toggle="modal" data-bs-target="#editHistoriModal<?php echo $row_h['id']; ?>">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
-                                        <a href="edit_beranda.php?delete_histori=<?php echo $row_h['id']; ?>" class="btn btn-sm btn-outline-danger rounded-3 px-2.5 py-1" onclick="return confirm('Apakah Anda yakin ingin menghapus data catatan riwayat ini?')">
-                                            <i class="bi bi-trash-fill"></i>
-                                        </a>
+                                        <div class="d-flex justify-content-center gap-1">
+                                            <button class="btn btn-sm btn-outline-warning rounded-3 px-2 py-1" data-bs-toggle="modal" data-bs-target="#editHistoriModal<?php echo $row_h['id']; ?>">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            <a href="edit_beranda.php?delete_histori=<?php echo $row_h['id']; ?>" class="btn btn-sm btn-outline-danger rounded-3 px-2 py-1" onclick="return confirm('Apakah Anda yakin ingin menghapus data catatan riwayat ini?')">
+                                                <i class="bi bi-trash-fill"></i>
+                                            </a>
+                                        </div>
                                     </td>
                                 </tr>
 
@@ -554,7 +559,7 @@ $db_ft_crt = $res_ft_crt ? $res_ft_crt['nilai_pengaturan'] : '';
                     </table>
                 </div>
             </div>
- 
+
         </div>
     </div>
 </div>

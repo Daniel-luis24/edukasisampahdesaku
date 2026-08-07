@@ -1,61 +1,56 @@
 <?php
-// Hubungkan ke database MySQL
-$host = "localhost"; 
-$user = "root"; 
-$pass = ""; 
-$db   = "db_desa_sehat";
- 
-$koneksi = mysqli_connect($host, $user, $pass, $db);
-if (!$koneksi) {
-    die("Gagal terhubung ke database: " . mysqli_connect_error());
-}
- 
+// Memanggil koneksi pusat
+include "koneksi.php";
+
 $notif = "";
+
 // PROSES WARGA MENGIRIMKAN FORM PENGAJUAN FASILITAS
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['kirim_laporan'])) {
     $nama = mysqli_real_escape_string($koneksi, $_POST['nama_pengaju']);
     $wilayah = mysqli_real_escape_string($koneksi, $_POST['wilayah_rw']);
     $fasilitas = mysqli_real_escape_string($koneksi, $_POST['fasilitas']);
     $alasan = mysqli_real_escape_string($koneksi, $_POST['alasan']);
- 
+
     $query_input = mysqli_query($koneksi, "INSERT INTO laporan_warga (nama_pengaju, wilayah_rw, fasilitas, alasan) VALUES ('$nama', '$wilayah', '$fasilitas', '$alasan')");
     if ($query_input) {
-        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4 shadow-sm' role='alert'>🎉 Sukses! Pengajuan fasilitas Anda berhasil dikirim ke dashboard kelurahan desa.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+        $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4 shadow-sm' role='alert'>🎉 Sukses! Pengajuan berhasil dikirim.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
     }
 }
- 
-// BATCH LOAD: Ambil pengaturan teks khusus halaman kegiatan atau fallback umum
+
+// 1. AMBIL TEKS PENGATURAN
 $keys_pengaturan = ['hero_judul_kegiatan', 'hero_desk_kegiatan'];
 $quoted_keys = "'" . implode("','", $keys_pengaturan) . "'";
 $query_settings = mysqli_query($koneksi, "SELECT kunci_pengaturan, nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan IN ($quoted_keys)");
- 
+
 $settings = [];
 while ($row_setting = mysqli_fetch_assoc($query_settings)) {
     $settings[$row_setting['kunci_pengaturan']] = $row_setting['nilai_pengaturan'];
 }
- 
-$banner_judul = isset($settings['hero_judul_kegiatan']) ? $settings['hero_judul_kegiatan'] : 'Dokumentasi & Galeri Kegiatan Desa';
-$banner_desk = isset($settings['hero_desk_kegiatan']) ? $settings['hero_desk_kegiatan'] : 'Rekam jejak aktivitas, gotong royong, dan laporan progres program kerja nyata di tengah masyarakat desa.';
- 
-// AMBIL SEMUA DATA MULTIMEDIA BANNER KEGIATAN
-$get_all_videos = mysqli_query($koneksi, "SELECT * FROM galeri_video_banner WHERE kategori_halaman='kegiatan' ORDER BY id DESC");
-$total_videos_count = mysqli_num_rows($get_all_videos);
- 
-// AMBIL DAFTAR KONTEN KHUSUS KATEGORI KEGIATAN (Sesuai database mandiri kegiatan)
+
+$banner_judul = $settings['hero_judul_kegiatan'] ?? 'Dokumentasi & Galeri Kegiatan Desa';
+$banner_desk = $settings['hero_desk_kegiatan'] ?? 'Rekam jejak aktivitas dan progres program kerja.';
+
+// 2. PERBAIKAN: AMBIL MEDIA BANNER TERBARU DARI DATABASE
+// Mengambil media terakhir yang diupload oleh admin untuk kategori 'kegiatan'
+$query_media = mysqli_query($koneksi, "SELECT video_banner FROM galeri_video_banner WHERE kategori_halaman='kegiatan' ORDER BY id DESC LIMIT 1");
+$media_data = mysqli_fetch_assoc($query_media);
+$banner_media = $media_data['video_banner'] ?? '';
+
+// AMBIL DAFTAR KONTEN KHUSUS KATEGORI KEGIATAN
 $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_pdf, foto1, foto2, foto3, terakhir_diperbarui FROM konten_edukasi WHERE kategori='Kegiatan' ORDER BY id DESC");
 ?>
+
 <!DOCTYPE html>
 <html lang="id" style="scroll-behavior: smooth;">
 <head>
   <meta charset="UTF-8" />
-  <title>Dokumentasi Kegiatan Desa - Edukasi Sampah </title>
+  <title>Dokumentasi Kegiatan Desa - Edukasi Sampah</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css">
-  
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/aos@next/dist/aos.css" />
   
@@ -69,7 +64,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
      }
  
      body { 
-         background-color: var(--bg-clean); 
+         background-color: var(--bg-clean);
          font-family: 'Inter', sans-serif;
          overflow-x: hidden;
          color: #111827;
@@ -81,15 +76,12 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
          font-family: 'Plus Jakarta Sans', sans-serif !important;
      }
  
-     /* STYLE NAVBAR CLEAR & BERSIH TANPA GARIS */
+     /* STYLE NAVBAR */
      .custom-navbar {
          transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
          background: rgba(250, 250, 250, 0.95) !important;
          backdrop-filter: blur(10px);
          border: none !important;
-         border-bottom: 0 !important;
-         box-shadow: none !important;
-         outline: none !important;
          z-index: 1050;
          padding: 18px 0;
      }
@@ -97,13 +89,13 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
          padding: 12px 0 !important;
          box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.05) !important;
          background: rgba(255, 255, 255, 0.98) !important;
-         border-bottom: 0 !important;
      }
      .nav-link {
          color: #475569 !important;
          position: relative;
          padding: 6px 12px !important;
          transition: color 0.3s ease;
+         font-weight: 500;
      }
      .nav-link::after {
          content: '';
@@ -161,11 +153,14 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
          overflow: hidden;
          margin: 3rem 0;
          background-color: #FFFFFF;
-         box-shadow: 0 4px 30px rgba(0, 0, 0, 0.01);
+         box-shadow: 0 4px 30px rgba(0, 0, 0, 0.03);
      }
-     .portfolio-canvas-media img, .portfolio-canvas-media video {
+     .portfolio-canvas-media img,
+     .portfolio-canvas-media video {
          width: 100%;
          height: auto;
+         max-height: 480px;
+         object-fit: cover;
          display: block;
      }
  
@@ -246,11 +241,22 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
      @media (max-width: 767.98px) {
          .case-study-hero-title { font-size: 2.3rem !important; letter-spacing: -1px; }
          .case-study-hero-desc { font-size: 1.1rem !important; line-height: 1.7; }
-         .portfolio-media-side { padding-top: 2rem; }
      }
   </style>
 </head>
 <body>
+ 
+  <!-- NAVBAR UTAMA -->
+  <nav class="navbar navbar-expand-lg fixed-top custom-navbar">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="index.php">
+        <i class="bi bi-book-half text-success fs-4"></i> Edukasi Sampah
+      </a>
+      <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+  </nav>
  
   <div class="container"><?php echo $notif; ?></div>
  
@@ -263,45 +269,41 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
           <p class="case-study-hero-desc"><?php echo htmlspecialchars($banner_desk); ?></p>
       </header>
  
-      <!-- Gambar / Video Hero Besar Utuh -->
+      <!-- Media Banner Utama (Mendukung YouTube Embed, Video Lokal, atau Gambar) -->
       <div class="portfolio-canvas-media" data-aos="fade-up" data-aos-duration="900">
-         <div id="videoCarouselHero" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="6000">
-           <div class="carousel-inner">
+         <?php if (!empty($banner_media)): ?>
              <?php 
-             $active_idx = 0;
-             if($total_videos_count > 0): 
-                while($vitem = mysqli_fetch_assoc($get_all_videos)): 
-                    $media_path = $vitem['video_banner']; 
-                    $keterangan_materi = isset($vitem['keterangan']) ? $vitem['keterangan'] : '';
-                    $ext = strtolower(pathinfo($media_path, PATHINFO_EXTENSION));
+                // Cek jika link berupa YouTube Embed / URL YouTube
+                $is_youtube = (strpos($banner_media, 'youtube.com/embed') !== false || strpos($banner_media, 'youtu.be') !== false);
+             ?>
+             <?php if ($is_youtube): ?>
+                 <div class="ratio ratio-169" style="min-height: 400px;">
+                     <iframe src="<?php echo htmlspecialchars($banner_media); ?>?autoplay=1&mute=1&loop=1&controls=1" class="w-100 h-100 border-0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                 </div>
+             <?php else: ?>
+                 <?php 
+                    $ext = strtolower(pathinfo($banner_media, PATHINFO_EXTENSION));
                     $is_file_video = in_array($ext, ['mp4', 'webm', 'ogg']);
-             ?>
-             <div class="carousel-item <?php echo ($active_idx === 0) ? 'active' : ''; ?>">
-               <?php if ($is_file_video): ?>
-                  <video autoplay muted playsinline loop class="w-100"><source src="<?php echo htmlspecialchars($media_path); ?>" type="video/mp4"></video>
-               <?php else: ?>
-                  <img src="<?php echo htmlspecialchars($media_path); ?>" class="w-100" alt="Main Cover Media">
-               <?php endif; ?>
- 
-               <?php if(!empty($keterangan_materi)): ?>
-                  <div class="p-3 bg-white text-dark border-top shadow-sm text-center fw-medium small">
-                       <i class="bi bi-info-circle-fill text-success me-1"></i> <?php echo htmlspecialchars($keterangan_materi); ?>
-                  </div>
-               <?php endif; ?>
-             </div>
-             <?php 
-                $active_idx++;
-                endwhile; 
-             else: 
-             ?>
-             <div class="carousel-item active">
-                <div class="d-flex align-items-center justify-content-center text-muted" style="background:#f3f4f6; width:100%; height:380px; border-radius: 28px;">
-                     <span>📸 Belum ada galeri foto kegiatan terpasang.</span>
-                </div>
-             </div>
+                 ?>
+                 <?php if ($is_file_video): ?>
+                     <video autoplay muted playsinline loop class="w-100">
+                          <source src="<?php echo htmlspecialchars($banner_media); ?>" type="video/<?php echo $ext; ?>">
+                          Browser Anda tidak mendukung tag video.
+                     </video>
+                 <?php else: ?>
+                     <?php if (file_exists($banner_media)): ?>
+                         <img src="<?php echo htmlspecialchars($banner_media); ?>" alt="Banner Hero Kegiatan">
+                     <?php else: ?>
+                         <!-- Fallback jika file lokal tidak ada namun tercatat teks/link lain -->
+                         <div class="p-4 text-center text-muted">📸 Media banner tidak ditemukan atau format tidak dikenali.</div>
+                     <?php endif; ?>
+                 <?php endif; ?>
              <?php endif; ?>
-           </div>
-         </div>
+         <?php else: ?>
+              <div class="d-flex align-items-center justify-content-center text-muted" style="background:#f3f4f6; width:100%; height:380px; border-radius: 28px;">
+                   <span>📸 Belum ada foto, video, atau link YouTube banner kegiatan yang di-upload dari panel admin.</span>
+              </div>
+         <?php endif; ?>
       </div>
  
       <!-- ARTIKEL KONTEN DUA KOLOM -->
@@ -313,7 +315,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
                   $row_layout_class = ($art_idx % 2 == 0) ? "" : " flex-md-row-reverse";
           ?>
               <section class="row mt-5 pt-3 mb-5 pb-5 border-bottom<?php echo $row_layout_class; ?>" style="border-color: #E5E7EB !important;">
-                 
+                
                 <!-- COLUMN KIRI: METADATA PANEL -->
                 <div class="col-12 col-md-4 text-start portfolio-text-side" data-aos="fade-up" data-aos-duration="800">
                    <div class="meta-sidebar-title">Kategori Kegiatan</div>
@@ -324,7 +326,7 @@ $query_edukasi = mysqli_query($koneksi, "SELECT id, judul, isi, kategori, file_p
                    
                    <div class="meta-sidebar-title">Pelaksana</div>
                    <div class="meta-sidebar-value">Tim KKN & Warga Desa</div>
-
+ 
                    <?php if(!empty($row['file_pdf'])): ?>
                       <div class="mt-2">
                           <a href="<?php echo htmlspecialchars($row['file_pdf']); ?>" target="_blank" class="btn-clean-download">

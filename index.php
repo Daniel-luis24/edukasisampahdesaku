@@ -1,31 +1,25 @@
 <?php
-// Hubhubung ke database MySQL
-$host = "localhost"; $user = "root";
-$pass = ""; $db = "db_desa_sehat";
-$koneksi = mysqli_connect($host, $user, $pass, $db);
- 
-if (!$koneksi) {
-    die("Gagal terhubung ke database: " . mysqli_connect_error());
-}
- 
+// Memanggil file koneksi pusat (Pastikan file koneksi.php berada di folder yang sama dengan index.php)
+include "koneksi.php";
+
 $notif = "";
- 
+
 // 1. PROSES WARGA MENGIRIMKAN FORM PENGAJUAN FASILITAS
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['kirim_laporan'])) {
     $nama = mysqli_real_escape_string($koneksi, $_POST['nama_pengaju']);
     $wilayah = mysqli_real_escape_string($koneksi, $_POST['wilayah_rw']);
     $fasilitas = mysqli_real_escape_string($koneksi, $_POST['fasilitas']);
     $alasan = mysqli_real_escape_string($koneksi, $_POST['alasan']);
- 
+
     $query_input = mysqli_query($koneksi, "INSERT INTO laporan_warga (nama_pengaju, wilayah_rw, fasilitas, alasan) VALUES ('$nama', '$wilayah', '$fasilitas', '$alasan')");
     if ($query_input) {
         $notif = "<div class='alert alert-success alert-dismissible fade show rounded-4 shadow-sm' role='alert'>🎉 Sukses! Pengajuan fasilitas Anda berhasil dikirim ke dashboard kelurahan desa.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
     }
 }
- 
+
 // Mengatur status filter halaman berdasarkan menu navigasi
 $filter_kategori = isset($_GET['kategori']) ? mysqli_real_escape_string($koneksi, $_GET['kategori']) : '';
- 
+
 // 2. OPTIMALISASI: Ambil semua pengaturan website sekaligus dalam satu query (Batch Load)
 $keys_pengaturan = [
     'hero_judul', 'hero_deskripsi', 'video_beranda',
@@ -37,43 +31,36 @@ $keys_pengaturan = [
 ];
 $quoted_keys = "'" . implode("','", $keys_pengaturan) . "'";
 $query_settings = mysqli_query($koneksi, "SELECT kunci_pengaturan, nilai_pengaturan FROM pengaturan_website WHERE kunci_pengaturan IN ($quoted_keys)");
- 
+
 $settings = [];
 while ($row_setting = mysqli_fetch_assoc($query_settings)) {
     $settings[$row_setting['kunci_pengaturan']] = $row_setting['nilai_pengaturan'];
 }
- 
-/*
-==========================================================================
-  LOGIKA KHUSUS: MEMBEDAKAN BANNER, MEDIA HERO, & KONTEN TIAP FITUR Halaman
-==========================================================================
-*/
+
+/* LOGIKA KHUSUS: MEMBEDAKAN BANNER, MEDIA HERO, & KONTEN TIAP FITUR HALAMAN */
 if ($filter_kategori == 'Sampah') {
     $banner_judul = isset($settings['hero_judul_sampah']) ? $settings['hero_judul_sampah'] : 'Edukasi Pengelolaan Sampah';
     $banner_desk = isset($settings['hero_desk_sampah']) ? $settings['hero_desk_sampah'] : 'Sistem pengelolaan dan pemilahan sampah modern kelurahan.';
     $path_media = isset($settings['video_sampah']) ? $settings['video_sampah'] : 'assets/videos/profil_desa.mp4';
-      
-    // Konten Edukasi Spesifik Sampah (Kategori: Lingkungan)
+    
     $query_edukasi = mysqli_query($koneksi, "SELECT * FROM konten_edukasi WHERE kategori='Lingkungan' AND jenis_konten='sorotan' ORDER BY id DESC");
     $judul_section = "Sorotan Informasi & Edukasi Sampah";
     $deskripsi_section = "Kumpulan panduan praktis pengelolaan lingkungan desa, sistem pemilahan sampah mandiri, dan jadwal kerja bakti berkala.";
- 
+
 } elseif ($filter_kategori == 'Stunting') {
     $banner_judul = isset($settings['hero_judul_stunting']) ? $settings['hero_judul_stunting'] : 'Pencegahan & Penanganan Stunting';
     $banner_desk = isset($settings['hero_desk_stunting']) ? $settings['hero_desk_stunting'] : 'Upaya pemenuhan gizi seimbang masyarakat demi masa depan sehat.';
     $path_media = isset($settings['video_stunting']) ? $settings['video_stunting'] : 'assets/videos/profil_desa.mp4';
-      
-    // Konten Edukasi Spesifik Stunting (Kategori: Kesehatan)
+    
     $query_edukasi = mysqli_query($koneksi, "SELECT * FROM konten_edukasi WHERE kategori='Kesehatan' AND jenis_konten='sorotan' ORDER BY id DESC");
     $judul_section = "Sorotan Informasi & Pilah Sampah";
     $deskripsi_section = "Informasi berkala pemenuhan gizi seimbang balita, catatan tumbuh kembang anak, dan panduan agenda posyandu kelurahan.";
- 
+
 } else {
     $banner_judul = isset($settings['hero_judul']) ? $settings['hero_judul'] : 'Sistem Informasi Kelurahan';
     $banner_desk = isset($settings['hero_deskripsi']) ? $settings['hero_deskripsi'] : 'Transformasi Pelayanan Digital Kelurahan';
     $path_media = isset($settings['video_beranda']) ? $settings['video_beranda'] : 'assets/videos/profil_desa.mp4';
-      
-    // GABUNGAN HIGHLIGHT: Menampilkan konten dari sampah.php (Lingkungan), pilah.php (Kesehatan), dan kegiatan.php (Kegiatan) secara bersamaan
+    
     $query_edukasi = mysqli_query($koneksi, "
         (SELECT * FROM konten_edukasi WHERE jenis_konten='sorotan' AND kategori='Lingkungan' ORDER BY id DESC LIMIT 1)
         UNION ALL
@@ -84,18 +71,15 @@ if ($filter_kategori == 'Sampah') {
     $judul_section = "Sorotan Informasi & Edukasi Warga";
     $deskripsi_section = "Akses modul literasi digital kesehatan masyarakat, kelestarian lingkungan hidup, dan galeri kegiatan desa garapan program KKN Informatika.";
 }
- 
-// Deteksi Ekstensi File Media Banner Hero
+
 $ekstensi = strtolower(pathinfo($path_media, PATHINFO_EXTENSION));
 $is_video = in_array($ekstensi, ['mp4', 'webm', 'ogg']);
- 
-// DATA STATISTIK DARI ARRAY BATCH SETTINGS
+
 $db_dusun = isset($settings['stat_dusun']) ? $settings['stat_dusun'] : '120+';
 $db_rw = isset($settings['stat_rw']) ? $settings['stat_rw'] : '35';
 $db_rt = isset($settings['stat_rt']) ? $settings['stat_rt'] : '250+';
 $db_program = isset($settings['stat_program']) ? $settings['stat_program'] : '15';
- 
-// DATA DOKUMENTASI & FOOTER DARI ARRAY BATCH SETTINGS
+
 $marquee_judul = isset($settings['marquee_judul']) ? $settings['marquee_judul'] : '⚙️ Process & Gallery Documentation';
 $marquee_desk = isset($settings['marquee_desk']) ? $settings['marquee_desk'] : 'Alur framework pengerjaan program, dokumentasi tinjauan lapangan...';
 $sidescroll_judul = isset($settings['sidescroll_judul']) ? $settings['sidescroll_judul'] : '📖 Featured Insights & Case Content';
@@ -104,6 +88,7 @@ $footer_cta = isset($settings['footer_cta']) ? $settings['footer_cta'] : 'Upgrad
 $footer_button = isset($settings['footer_button']) ? $settings['footer_button'] : 'Book a discovery call';
 $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator'] : 'Get in contact with template creator';
 ?>
+
 <!DOCTYPE html>
 <html lang="id" style="scroll-behavior: smooth;">
 <head>
@@ -127,7 +112,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          --text-main: #1E293B;
          --border-color: #E2E8F0;
      }
- 
+
      body { 
          background-color: var(--bg-light); 
          font-family: 'Inter', sans-serif;
@@ -137,7 +122,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
      h1, h2, h3, h4, .navbar-brand {
          font-family: 'Plus Jakarta Sans', sans-serif !important;
      }
- 
+
      /* NAVBAR REFINEMENT */
      .custom-navbar {
          transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
@@ -181,29 +166,31 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          transform: translateY(-2px);
          box-shadow: 0 8px 20px -6px rgba(46, 125, 50, 0.5) !important;
      }
- 
+
      /* HERO RESPONSIF */
      .hero-video-section {
          position: relative;
          width: 100%;
-         height: auto; 
+         min-height: 70vh; 
          overflow: hidden;
          display: flex;
          align-items: center;
          justify-content: center;
          background-color: #0f172a;
-         margin-top: 80px; 
+         margin-top: 76px; 
      }
      .hero-media-wrapper {
+         position: absolute;
+         top: 0;
+         left: 0;
          width: 100%;
          height: 100%;
-         line-height: 0;
      }
      .hero-video-section video,
      .hero-video-section .hero-bg-img {
          width: 100%;
-         height: auto;
-         object-fit: contain; 
+         height: 100%;
+         object-fit: cover; 
      }
      .video-overlay {
          position: absolute;
@@ -211,33 +198,19 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          left: 0;
          width: 100%;
          height: 100%;
-         background: linear-gradient(180deg, rgba(15, 23, 42, 0.4) 0%, rgba(15, 23, 42, 0.7) 100%);
+         background: linear-gradient(180deg, rgba(15, 23, 42, 0.5) 0%, rgba(15, 23, 42, 0.8) 100%);
          z-index: 2;
      }
      .video-content-overlay {
-         position: absolute;
+         position: relative;
          z-index: 3;
          text-align: center;
          color: #ffffff;
-         padding: 0 20px;
+         padding: 3rem 1.5rem;
          max-width: 850px;
          width: 100%;
      }
-     .btn-premium-video {
-         background: var(--primary-color);
-         color: white;
-         border: none;
-         padding: 12px 28px;
-         font-weight: 700;
-         border-radius: 50px;
-         box-shadow: 0 4px 14px rgba(46, 125, 50, 0.4);
-         transition: all 0.3s ease;
-     }
-     .btn-premium-video:hover {
-         background: #1b5e20;
-         transform: translateY(-2px);
-     }
- 
+
      /* STATS SECTION */
      .stat-box {
          background: #ffffff;
@@ -247,6 +220,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          text-align: center;
          box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.02);
          transition: transform 0.3s ease;
+         height: 100%;
      }
      .stat-box:hover {
          transform: translateY(-5px);
@@ -259,7 +233,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          margin-bottom: 0.5rem;
          letter-spacing: -1px;
      }
- 
+
      /* HEADER TITLE REFINEMENT */
      .section-title-wrapper {
          position: relative;
@@ -273,56 +247,53 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          border-radius: 2px;
          margin-top: 12px;
      }
- 
-     /* STICKY STACK CARDS SYSTEM */
+
+     /* STICKY STACK CARDS SYSTEM (RESPONSIF AKTIF DI HP) */
      .sticky-cards-stack-wrapper {
          display: flex;
          flex-direction: column;
-         gap: 60px; 
-         padding-bottom: 50px;
+         gap: 30px; 
+         padding-bottom: 20px;
      }
      .split-portfolio-card {
          position: sticky; 
-         top: 130px;    
+         top: 95px; 
          border-radius: 28px;
          overflow: hidden;
          border: none;
-         box-shadow: 0 15px 35px -5px rgba(15, 23, 42, 0.04);
+         box-shadow: 0 15px 35px -5px rgba(15, 23, 42, 0.06);
          transition: transform 300ms ease, box-shadow 300ms ease;
          height: 100%;
      }
      .split-portfolio-card:hover {
          transform: translateY(-2px);
-         box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.08);
+         box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.1);
      }
- 
+
      .pastel-green-card { background-color: #EAF4E8; }
      .pastel-orange-card { background-color: #FBF4E9; }
      .pastel-purple-card { background-color: #F1ECF7; }
      .pastel-blue-card { background-color: #EAF2F9; }
- 
+
      .portfolio-text-side {
-         padding: 4rem 3.5rem;
+         padding: 2.5rem 2rem;
          display: flex;
          flex-direction: column;
          justify-content: space-between;
          height: 100%;
      }
      .portfolio-media-side {
-         padding: 3.5rem;
+         padding: 2rem;
          display: flex;
          flex-direction: column;
          justify-content: center;
          align-items: center;
          height: 100%;
      }
- 
      .portfolio-img-box {
          width: 100%;
          border-radius: 20px;
          overflow: hidden;
-         background-color: transparent; 
-         cursor: pointer;
          display: flex;
          justify-content: center;
          align-items: center;
@@ -330,12 +301,12 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
      .portfolio-img-box img {
          width: 100%;
          height: auto;
-         max-height: 360px;
-         object-fit: contain;
+         max-height: 280px;
+         object-fit: cover;
          border-radius: 20px;
          transition: transform 400ms ease;
      }
- 
+
      .mini-stat-label {
          font-size: 0.8rem;
          font-weight: 600;
@@ -350,7 +321,6 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          color: #1A252C;
          letter-spacing: -0.3px;
      }
- 
      .btn-case-study {
          background-color: #111827;
          color: #FFFFFF !important;
@@ -366,14 +336,15 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          width: max-content;
          text-decoration: none;
      }
- 
-     /* INFINITE MARQUEE SLIDER */
+
+     /* INFINITE SMOOTH MARQUEE SLIDER */
      .marquee-container {
          width: 100%;
          overflow: hidden;
          padding: 2rem 0;
          position: relative;
          background-color: #FFFFFF;
+         white-space: nowrap;
      }
      .marquee-track {
          display: flex;
@@ -387,17 +358,16 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          display: flex;
          flex-direction: column;
          margin-right: 24px;
-         width: 320px;
+         width: 300px;
          flex-shrink: 0;
      }
      .marquee-card {
          width: 100%;
-         height: 200px;
-         border-radius: 24px;
+         height: 180px;
+         border-radius: 20px;
          overflow: hidden;
          background-color: #F8FAFC;
          border: 1px solid rgba(0,0,0,0.02);
-         box-shadow: 0 4px 15px rgba(15, 23, 42, 0.01);
          cursor: pointer;
      }
      .marquee-card img {
@@ -416,14 +386,18 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          margin-top: 8px;
          padding: 0 4px;
          text-align: center;
+         white-space: normal;
+         display: -webkit-box;
+         -webkit-line-clamp: 1;
+         -webkit-box-orient: vertical;
+         overflow: hidden;
      }
- 
      @keyframes scrollMarquee {
          0% { transform: translateX(0); }
-         100% { transform: translateX(calc(-344px * 4)); } 
+         100% { transform: translateX(-50%); } 
      }
- 
-     /* SIDE-SCROLL SLIDESHOW (DISESUAIKAN AGAR LEBIH RESPONSIF & TIDAK TERPOTONG) */
+
+     /* SIDE-SCROLL SLIDESHOW ON SCROLL */
      .sidescroll-scroll-container {
          position: relative;
          width: 100%;
@@ -450,9 +424,9 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          transition: transform 0.1s ease-out; 
      }
      .sidescroll-card-item {
-         flex: 0 0 380px; 
-         width: 380px;
-         max-width: 90vw;
+         flex: 0 0 360px; 
+         width: 360px;
+         max-width: 85vw;
          background: #FFFFFF;
          border-radius: 20px;
          border: 1px solid #E5E7EB;
@@ -463,7 +437,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
      }
      .sidescroll-img-container {
          width: 100%;
-         height: 200px;
+         height: 180px;
          background-color: #111827;
          position: relative;
          display: flex;
@@ -474,7 +448,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
      .sidescroll-img-container img {
          width: 100%;
          height: 100%;
-         object-fit: contain;
+         object-fit: cover;
      }
      .sidescroll-body {
          padding: 1.25rem;
@@ -484,10 +458,9 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          justify-content: space-between;
      }
      .sidescroll-title {
-         font-size: 1.15rem;
+         font-size: 1.1rem;
          font-weight: 700;
          color: #111827;
-         letter-spacing: -0.3px;
          margin-bottom: 0.5rem;
          display: -webkit-box;
          -webkit-line-clamp: 2;
@@ -495,7 +468,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          overflow: hidden;
      }
      .sidescroll-text {
-         font-size: 0.875rem;
+         font-size: 0.85rem;
          line-height: 1.5;
          color: #4B5563;
          text-align: justify;
@@ -505,12 +478,12 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          -webkit-box-orient: vertical;
          overflow: hidden;
      }
- 
+
      /* ULTRA-SLIM COMPACT DARK FOOTER */
      .premium-dark-footer {
          background: radial-gradient(circle at top center, #142314 0%, #090E09 100%);
          color: #FFFFFF;
-         padding: 2.5rem 0 1.5rem 0;
+         padding: 3rem 0 2rem 0;
          position: relative;
          z-index: 10; 
      }
@@ -520,14 +493,13 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          line-height: 1.3;
          letter-spacing: -0.5px;
          color: #FFFFFF;
-         max-width: 450px;
      }
      .btn-footer-pill {
          background-color: #FFFFFF;
          color: #0F172A !important;
          font-weight: 600;
          font-size: 0.8rem;
-         padding: 8px 18px;
+         padding: 10px 22px;
          border-radius: 50px;
          border: none;
          display: inline-flex;
@@ -536,9 +508,6 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          text-decoration: none;
          transition: opacity 0.2s ease;
          width: max-content;
-     }
-     .btn-footer-pill:hover {
-         opacity: 0.9;
      }
      .footer-creator-box {
          display: flex;
@@ -574,7 +543,6 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
      .footer-social-links a:hover {
          color: #FFFFFF;
      }
-
      .pdf-embed-box {
          width: 100%;
          height: 75vh;
@@ -582,21 +550,21 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
          border-radius: 8px;
          overflow: hidden;
      }
- 
+
      @media (max-width: 991.98px) {
-         .portfolio-text-side { padding: 2rem; }
-         .portfolio-media-side { padding: 1.5rem 2rem 2rem 2rem; }
-         .portfolio-title { font-size: 1.5rem; }
+         .portfolio-text-side { padding: 1.75rem; }
+         .portfolio-media-side { padding: 1rem 1.75rem 1.5rem 1.75rem; }
          .footer-social-links { justify-content: flex-start; margin-top: 0.75rem; }
-         .premium-dark-footer { padding: 2rem 0 1rem 0; }
-         .sidescroll-img-container { height: 160px; }
-         .sidescroll-card-item { flex: 0 0 82vw; width: 82vw; }
+         .premium-dark-footer { padding: 2.5rem 0 1.5rem 0; }
      }
      @media (max-width: 767.98px) {
-         .portfolio-text-side { padding: 2rem; }
-         .portfolio-media-side { padding: 1.5rem 1.5rem 0 1.5rem; }
-         .split-portfolio-card { top: 90px; }
-         .footer-cta-title { font-size: 1.45rem; }
+         .hero-video-section { min-height: 60vh; }
+         .video-content-overlay h1 { font-size: 2.1rem !important; }
+         .video-content-overlay p { font-size: 1rem !important; }
+         .portfolio-text-side { padding: 1.5rem; }
+         .portfolio-media-side { padding: 1rem 1.5rem 0 1.5rem; }
+         .split-portfolio-card { top: 80px; }
+         .footer-cta-title { font-size: 1.35rem; }
          .pdf-embed-box { height: 80vh; }
      }
   </style>
@@ -609,7 +577,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
         <span class="text-success">
           <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" /><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" /><path d="M3 6l0 13" /><path d="M12 6l0 13" /><path d="M21 6l0 13" /></svg>
         </span>
-        <span class="fw-bold text-dark" style="font-size: 1.25rem; letter-spacing: -0.5px;">Edukasi Sampah </span>
+        <span class="fw-bold text-dark" style="font-size: 1.25rem; letter-spacing: -0.5px;">Edukasi Sampah</span>
       </a>
       <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent">
         <span class="navbar-toggler-icon"></span>
@@ -618,23 +586,26 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
       <div class="collapse navbar-collapse" id="navbarSupportedContent">
         <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-3 row-gap-2 pt-3 pt-lg-0">
           <li class="nav-item">
-            <a href="index.php" class="nav-link fw-semibold d-flex align-items-center gap-2 <?php echo ($filter_kategori == '') ? 'text-success' : ''; ?>">
+            <a href="index.php" class="nav-link fw-semibold d-flex align-items-center gap-2 <?php echo ($filter_kategori == '') ? 'active-page' : ''; ?>">
               <i class="bi bi-house-door"></i> Beranda
             </a>
           </li>
           <li class="nav-item">
-            <a href="sampah.php" class="nav-link fw-semibold d-flex align-items-center gap-2 <?php echo ($filter_kategori == 'Sampah') ? 'text-success' : ''; ?>">
+            <a href="sampah.php" class="nav-link fw-semibold d-flex align-items-center gap-2 <?php echo ($filter_kategori == 'Sampah') ? 'active-page' : ''; ?>">
               <i class="bi bi-trash3"></i> Edukasi Sampah
             </a>
           </li>
           <li class="nav-item">
-            <a href="pilah.php" class="nav-link fw-semibold d-flex align-items-center gap-2 <?php echo ($filter_kategori == 'Stunting') ? 'text-success' : ''; ?>">
+            <a href="pilah.php" class="nav-link fw-semibold d-flex align-items-center gap-2 <?php echo ($filter_kategori == 'Stunting') ? 'active-page' : ''; ?>">
               <i class="bi bi-heart-pulse"></i> Pilah Sampah
             </a>
           </li>
-
+          <li class="nav-item">
+            <a href="myfamily.php" class="nav-link fw-semibold d-flex align-items-center gap-2">
+              <i class="bi bi-people"></i> MYfamily
+            </a>
+          </li>
         </ul>
-
       </div>
     </div>
   </nav>
@@ -652,11 +623,8 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
     
     <div class="video-overlay"></div>
     <div class="video-content-overlay">
-      <h1 class="fw-bold mb-3" data-aos="fade-up" data-aos-duration="800" style="font-size: 2.8rem; letter-spacing: -0.5px;"> <?php echo htmlspecialchars($banner_judul); ?></h1>
+      <h1 class="fw-bold mb-3" data-aos="fade-up" data-aos-duration="800" style="letter-spacing: -0.5px;"><?php echo htmlspecialchars($banner_judul); ?></h1>
       <p class="mx-auto mb-4" data-aos="fade-up" data-aos-duration="1000" style="font-size: 1.15rem; max-width: 650px; opacity: 0.95;"><?php echo htmlspecialchars($banner_desk); ?></p>
-      <div data-aos="fade-up" data-aos-duration="1200">
-         <button class="btn-premium-video btn-nav-action" data-bs-toggle="modal" data-bs-target="#formFasilitasModal">Mulai Pengajuan Online 🚀</button>
-      </div>
     </div>
   </section>
  
@@ -665,28 +633,28 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
   <section class="py-5">
       <div class="container">
           <div class="row g-4 justify-content-center">
-              <div class="col-6 col-lg-3" data-aos="slide-up" data-aos-delay="100">
+              <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="100">
                  <div class="stat-box">
-                     <div class="stat-number text-success"><?php echo htmlspecialchars($db_dusun); ?></div>
-                     <div class="text-muted small fw-semibold text-uppercase tracking-wider">Dusun</div>
+                    <div class="stat-number text-success"><?php echo htmlspecialchars($db_dusun); ?></div>
+                    <div class="text-muted small fw-semibold text-uppercase tracking-wider">Dusun</div>
                  </div>
               </div>
-              <div class="col-6 col-lg-3" data-aos="slide-up" data-aos-delay="200">
+              <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="200">
                  <div class="stat-box">
-                     <div class="stat-number text-primary"><?php echo htmlspecialchars($db_rw); ?></div>
-                     <div class="text-muted small fw-semibold text-uppercase tracking-wider">RW</div>
+                    <div class="stat-number text-primary"><?php echo htmlspecialchars($db_rw); ?></div>
+                    <div class="text-muted small fw-semibold text-uppercase tracking-wider">RW</div>
                  </div>
               </div>
-              <div class="col-6 col-lg-3" data-aos="slide-up" data-aos-delay="300">
+              <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="300">
                  <div class="stat-box">
-                     <div class="stat-number text-warning"><?php echo htmlspecialchars($db_rt); ?></div>
-                     <div class="text-muted small fw-semibold text-uppercase tracking-wider">RT</div>
+                    <div class="stat-number text-warning"><?php echo htmlspecialchars($db_rt); ?></div>
+                    <div class="text-muted small fw-semibold text-uppercase tracking-wider">RT</div>
                  </div>
               </div>
-              <div class="col-6 col-lg-3" data-aos="slide-up" data-aos-delay="400">
+              <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="400">
                  <div class="stat-box">
-                     <div class="stat-number text-danger"><?php echo htmlspecialchars($db_program); ?></div>
-                     <div class="text-muted small fw-semibold text-uppercase tracking-wider">Program KKN</div>
+                    <div class="stat-number text-danger"><?php echo htmlspecialchars($db_program); ?></div>
+                    <div class="text-muted small fw-semibold text-uppercase tracking-wider">Program KKN</div>
                  </div>
               </div>
           </div>
@@ -726,7 +694,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
             <div class="split-portfolio-card <?php echo $current_pastel; ?>">
               <div class="row g-0 align-items-center">
                 
-                <!-- Sisi Media / Foto (Tampil di atas pada Mobile) -->
+                <!-- Sisi Media / Foto -->
                 <div class="col-12 col-md-6 order-1 order-md-2">
                   <div class="portfolio-media-side">
                     <div class="portfolio-img-box">
@@ -755,12 +723,12 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
                   </div>
                 </div>
  
-                <!-- Sisi Teks / Konten (Tampil di bawah pada Mobile) -->
+                <!-- Sisi Teks / Konten -->
                 <div class="col-12 col-md-6 order-2 order-md-1">
                   <div class="portfolio-text-side">
                     <div>
-                      <h3 class="portfolio-title mb-3"><?php echo htmlspecialchars($row['judul']); ?></h3>
-                      <p class="portfolio-desc mb-4"><?php echo $highlight_konten; ?></p>
+                      <h3 class="portfolio-title mb-3" style="font-size: 1.75rem; font-weight: 700;"><?php echo htmlspecialchars($row['judul']); ?></h3>
+                      <p class="portfolio-desc mb-4" style="color: #4B5563; line-height: 1.6;"><?php echo $highlight_konten; ?></p>
                     </div>
  
                     <!-- Info Meta khusus Mobile -->
@@ -778,7 +746,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
                     </div>
  
                     <?php if ($row['kategori'] == 'Lingkungan'): ?>
-                        <a href="index.php?kategori=Sampah#courses" class="btn-case-study shadow-sm">View Case Study</a>
+                        <a href="sampah.php" class="btn-case-study shadow-sm">View Case Study</a>
                     <?php elseif ($row['kategori'] == 'Kesehatan'): ?>
                         <a href="pilah.php" class="btn-case-study shadow-sm">View Case Study</a>
                     <?php else: ?>
@@ -802,10 +770,14 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
  
   <!-- MARQUEE SLIDER DOKUMENTASI -->
   <?php 
-  $q_marquee = mysqli_query($koneksi, "SELECT * FROM konten_edukasi WHERE jenis_konten='marquee' ORDER BY id DESC");
+  $q_marquee = mysqli_query($koneksi, "SELECT * FROM konten_edukasi WHERE jenis_konten='marquee' ORDER BY id ASC");
   if(mysqli_num_rows($q_marquee) > 0): 
+      $marquee_items = [];
+      while($item = mysqli_fetch_assoc($q_marquee)) {
+          $marquee_items[] = $item;
+      }
   ?>
-  <section class="py-5 bg-white">
+  <section class="py-5 bg-white overflow-hidden">
       <div class="container py-2">
           <div class="row mb-4">
               <div class="col-12 section-title-wrapper">
@@ -818,19 +790,25 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
       <div class="marquee-container">
           <div class="marquee-track">
               <?php 
-              while($item = mysqli_fetch_assoc($q_marquee)) {
-                  echo '<div class="marquee-card-wrapper">
-                            <div class="marquee-card"><img src="'.htmlspecialchars($item['foto1']).'" alt="Dokumentasi" loading="lazy"></div>
-                            <div class="marquee-card-caption">'.htmlspecialchars($item['judul']).'</div>
-                        </div>';
-              }
+              for ($i = 0; $i < 2; $i++):
+                  foreach($marquee_items as $item): 
+              ?>
+                <div class="marquee-card-wrapper">
+                    <div class="marquee-card" onclick="bukaKontenArtikel('<?php echo htmlspecialchars($item['foto1']); ?>', 'image', '<?php echo htmlspecialchars(addslashes($item['judul'])); ?>')">
+                        <img src="<?php echo htmlspecialchars($item['foto1']); ?>" alt="Dokumentasi" loading="lazy">
+                    </div>
+                    <div class="marquee-card-caption"><?php echo htmlspecialchars($item['judul']); ?></div>
+                </div>
+              <?php 
+                  endforeach;
+              endfor; 
               ?>
           </div>
       </div>
   </section>
   <?php endif; ?>
  
-  <!-- SIDE-SCROLL SLIDESHOW ON SCROLL (DISESUAIKAN AGAR TIDAK TERLALU BESAR & TIDAK TERPOTONG) -->
+  <!-- SIDE-SCROLL SLIDESHOW ON SCROLL -->
   <?php 
   $q_sidescroll = mysqli_query($koneksi, "SELECT * FROM konten_edukasi WHERE jenis_konten='sidescroll' ORDER BY id DESC");
   if(mysqli_num_rows($q_sidescroll) > 0): 
@@ -852,49 +830,45 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
                   $isi_text = strip_tags($ss_row['isi']);
                   $cover_path = isset($ss_row['foto1']) ? $ss_row['foto1'] : '';
                   $file_pdf   = isset($ss_row['file_pdf']) ? $ss_row['file_pdf'] : '';
-                  
+                   
                   $has_cover = (!empty($cover_path) && file_exists($cover_path));
                   $has_pdf   = (!empty($file_pdf) && file_exists($file_pdf));
               ?>
-                  <div class="sidescroll-card-item">
-                      <div class="sidescroll-img-container position-relative">
-                          <?php if ($has_cover): ?>
-                              <!-- Tampilkan Gambar Cover yang Diunggah Admin secara Responsif Utuh -->
-                              <img src="<?php echo htmlspecialchars($cover_path); ?>" alt="Cover Artikel" loading="lazy">
-                          <?php else: ?>
-                              <!-- Tampilan Default Jika Tanpa Gambar Cover -->
-                              <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white bg-dark p-4">
-                                  <i class="bi bi-file-earmark-pdf text-danger display-3 mb-2"></i>
-                                  <span class="badge bg-danger mb-2">Dokumen Artikel PDF</span>
-                                  <small class="text-white-50 text-center text-truncate max-w-100 px-3"><?php echo basename($file_pdf); ?></small>
-                              </div>
-                          <?php endif; ?>
-                      </div>
-                      <div class="sidescroll-body">
-                          <div>
-                              <h3 class="sidescroll-title"><?php echo htmlspecialchars($ss_row['judul']); ?></h3>
-                              <p class="sidescroll-text"><?php echo nl2br(htmlspecialchars($isi_text)); ?></p>
-                          </div>
-                          <div class="pt-2 d-flex flex-wrap gap-2 align-items-center">
-                              <?php if ($has_pdf): ?>
-                                  <button type="button" 
-                                          class="btn-case-study bg-dark text-white rounded-pill px-4 py-2 text-decoration-none fw-semibold border-0" 
-                                          onclick="bukaKontenArtikel('<?php echo htmlspecialchars($file_pdf); ?>', 'pdf', '<?php echo htmlspecialchars(addslashes($ss_row['judul'])); ?>')">
-                                      <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Buka Full PDF
-                                  </button>
-                                  <a href="<?php echo htmlspecialchars($file_pdf); ?>" target="_blank" download class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold small">
-                                      <i class="bi bi-download"></i> Unduh
-                                  </a>
-                              <?php elseif ($has_cover): ?>
-                                  <button type="button" 
-                                          class="btn-case-study bg-dark text-white rounded-pill px-4 py-2 text-decoration-none fw-semibold border-0" 
-                                          onclick="bukaKontenArtikel('<?php echo htmlspecialchars($cover_path); ?>', 'image', '<?php echo htmlspecialchars(addslashes($ss_row['judul'])); ?>')">
-                                      <i class="bi bi-eye-fill me-1"></i> Buka Full Artikel
-                                  </button>
-                              <?php endif; ?>
-                          </div>
-                      </div>
-                  </div>
+                <div class="sidescroll-card-item">
+                    <div class="sidescroll-img-container position-relative">
+                        <?php if ($has_cover): ?>
+                            <img src="<?php echo htmlspecialchars($cover_path); ?>" alt="Cover Artikel" loading="lazy">
+                        <?php else: ?>
+                            <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white bg-dark p-4">
+                                <i class="bi bi-file-earmark-pdf text-danger display-3 mb-2"></i>
+                                <span class="badge bg-danger mb-2">Dokumen Artikel PDF</span>
+                                <small class="text-white-50 text-center text-truncate max-w-100 px-3"><?php echo basename($file_pdf); ?></small>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    
+                    <div class="sidescroll-body">
+                        <div>
+                            <h3 class="sidescroll-title"><?php echo htmlspecialchars($ss_row['judul']); ?></h3>
+                            <p class="sidescroll-text"><?php echo nl2br(htmlspecialchars($isi_text)); ?></p>
+                        </div>
+                        
+                        <div class="pt-2 d-flex flex-wrap gap-2 align-items-center">
+                            <?php if ($has_pdf): ?>
+                                <button type="button" class="btn-case-study bg-dark text-white rounded-pill px-4 py-2 text-decoration-none fw-semibold border-0" onclick="bukaKontenArtikel('<?php echo htmlspecialchars($file_pdf); ?>', 'pdf', '<?php echo htmlspecialchars(addslashes($ss_row['judul'])); ?>')">
+                                    <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Buka Full PDF
+                                </button>
+                                <a href="<?php echo htmlspecialchars($file_pdf); ?>" target="_blank" download class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold small">
+                                    <i class="bi bi-download"></i> Unduh
+                                </a>
+                            <?php elseif ($has_cover): ?>
+                                <button type="button" class="btn-case-study bg-dark text-white rounded-pill px-4 py-2 text-decoration-none fw-semibold border-0" onclick="bukaKontenArtikel('<?php echo htmlspecialchars($cover_path); ?>', 'image', '<?php echo htmlspecialchars(addslashes($ss_row['judul'])); ?>')">
+                                    <i class="bi bi-eye-fill me-1"></i> Buka Full Artikel
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
               <?php endwhile; ?>
           </div>
       </div>
@@ -920,7 +894,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
           </div>
           <div class="row footer-bottom-bar">
               <div class="col-12 col-md-6 text-start">
-                  <span style="color: rgba(255,255,255,0.35);">Edukasi Sampah  &copy; 2026. Designed by </span>
+                  <span style="color: rgba(255,255,255,0.35);">Edukasi Sampah &copy; 2026. Designed by </span>
                   <a href="#" class="footer-copyright-link">Kelompok KKN Informatika</a>
               </div>
               <div class="col-12 col-md-6">
@@ -946,16 +920,13 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-0 bg-secondary-subtle">
-          <!-- AREA VIEWPORT EMBED DOKUMEN PDF NATIVE -->
           <div id="pdfViewerContainer" class="pdf-embed-box d-none"></div>
-          
-          <!-- Kontainer Tampilan Gambar Full -->
           <div id="imageViewerBox" class="w-100 d-none text-center p-4" style="min-height: 60vh;">
             <img src="" id="imageViewerSrc" class="img-fluid rounded-4 shadow-sm" style="max-height: 75vh; object-fit: contain;">
           </div>
         </div>
         <div class="modal-footer bg-white border-top-0 py-2 px-4 justify-content-between align-items-center">
-          <small class="text-muted"><i class="bi bi-shield-check text-success me-1"></i> Dokumen Resmi Edukasi Sampah </small>
+          <small class="text-muted"><i class="bi bi-shield-check text-success me-1"></i> Dokumen Resmi Edukasi Sampah</small>
           <a href="" id="btnDownloadPDFModal" target="_blank" download class="btn btn-sm btn-success rounded-pill px-4 fw-bold d-none">
             <i class="bi bi-download me-1"></i> Unduh Berkas
           </a>
@@ -963,7 +934,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
       </div>
     </div>
   </div>
-
+ 
   <!-- MODAL FORM FASILITAS -->
   <div class="modal fade" id="formFasilitasModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -1020,36 +991,31 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
           }
       }
     });
-
-    // FUNGSI UTAMA UNTUK RENDERING KONTEN ARTIKEL/PDF (LOGIKA DETEKSI SMART RESPONSIF HP/DESKTOP)
+ 
     function bukaKontenArtikel(filePath, type, judul) {
       const pdfContainer = document.getElementById('pdfViewerContainer');
       const imgBox = document.getElementById('imageViewerBox');
       const imgSrc = document.getElementById('imageViewerSrc');
       const btnDownload = document.getElementById('btnDownloadPDFModal');
       const titleEl = document.getElementById('modalArtikelJudul');
-
+ 
       titleEl.innerHTML = '<i class="bi bi-file-earmark-text text-success me-2"></i>' + judul;
-
+ 
       if (type === 'pdf') {
-        // DETEKSI LAYAR HP (Mobile Width < 768px)
         const isMobile = window.innerWidth < 768;
-        
         if (isMobile) {
-            // Khusus HP: Buka langsung di tab browser agar pembaca PDF Android/iOS menangani scroll 100% mulus
             window.open(filePath, '_blank');
             return;
         }
-
-        // Untuk Desktop/Laptop: Tampilkan modal iframe utuh
+ 
         pdfContainer.classList.remove('d-none');
         imgBox.classList.add('d-none');
-
+ 
         pdfContainer.innerHTML = '<iframe src="' + filePath + '#toolbar=0&navpanes=0&view=FitH" class="w-100 h-100" style="min-height:75vh; border:none;"></iframe>';
-
+ 
         btnDownload.href = filePath;
         btnDownload.classList.remove('d-none');
-
+ 
         const modal = new bootstrap.Modal(document.getElementById('modalArtikelViewer'));
         modal.show();
       } else {
@@ -1057,7 +1023,7 @@ $footer_creator = isset($settings['footer_creator']) ? $settings['footer_creator
         imgBox.classList.remove('d-none');
         pdfContainer.classList.add('d-none');
         btnDownload.classList.add('d-none');
-
+ 
         const modal = new bootstrap.Modal(document.getElementById('modalArtikelViewer'));
         modal.show();
       }
